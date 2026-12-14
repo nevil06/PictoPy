@@ -1,5 +1,6 @@
 import React from 'react';
 import { useDispatch } from 'react-redux';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   DownloadCloud,
   CheckCircle2,
@@ -59,6 +60,7 @@ interface TierCardProps {
   taskId: string | null;
   onInstall: (tier: string) => void;
   onComplete: (tier: string) => void;
+  onError: (tier: string, message: string) => void;
   isInstalledJustNow: boolean;
 }
 
@@ -72,15 +74,19 @@ const TierCard: React.FC<TierCardProps> = ({
   taskId,
   onInstall,
   onComplete,
+  onError,
   isInstalledJustNow,
 }) => {
-  const { status, percent, modelKey } = useModelDownloadProgress(taskId);
+  const { status, percent, modelKey, errorMsg } =
+    useModelDownloadProgress(taskId);
 
   React.useEffect(() => {
     if (status === 'complete') {
       onComplete(tier);
+    } else if (status === 'error') {
+      onError(tier, errorMsg);
     }
-  }, [status, onComplete, tier]);
+  }, [status, errorMsg, onComplete, onError, tier]);
 
   const isDownloading = taskId !== null && !isInstalledJustNow;
   const displayPercent = isInstalledJustNow ? 100 : percent;
@@ -193,6 +199,7 @@ export const AvailableTab: React.FC<AvailableTabProps> = ({
   setInstalledJustNow,
 }) => {
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
 
   const { data: hwData } = usePictoQuery({
     queryKey: ['models', 'hardware'],
@@ -242,6 +249,21 @@ export const AvailableTab: React.FC<AvailableTabProps> = ({
       });
     },
     [dispatch, installedJustNow, setInstalledJustNow],
+  );
+
+  const handleError = React.useCallback(
+    (tier: string, message: string) => {
+      // Dropping the task id re-enables Install and stops the status polling.
+      setDownloadingTiers((prev) => {
+        const next = new Map(prev);
+        next.delete(tier);
+        return next;
+      });
+      // Some files may have landed before the failure, so "Needs Repair" can apply.
+      queryClient.invalidateQueries({ queryKey: ['models', 'status'] });
+      dispatch(showGlobalAlert({ title: 'Install Failed', message }));
+    },
+    [dispatch, queryClient, setDownloadingTiers],
   );
 
   if (isLoading) {
@@ -378,6 +400,7 @@ export const AvailableTab: React.FC<AvailableTabProps> = ({
                   taskId={downloadingTiers.get(bundle.tier) || null}
                   onInstall={handleInstall}
                   onComplete={handleComplete}
+                  onError={handleError}
                   isInstalledJustNow={bundle.isInstalledJustNow}
                 />
               );
@@ -399,6 +422,7 @@ export const AvailableTab: React.FC<AvailableTabProps> = ({
               taskId={downloadingTiers.get('semantic') || null}
               onInstall={handleInstall}
               onComplete={handleComplete}
+              onError={handleError}
               isInstalledJustNow={semanticBundle.isInstalledJustNow}
             />
           </div>

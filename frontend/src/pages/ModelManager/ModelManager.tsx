@@ -6,6 +6,11 @@ import { AvailableTab } from './AvailableTab';
 import { Download, Cloud } from 'lucide-react';
 import { usePictoQuery } from '@/hooks/useQueryExtension';
 import { fetchModelStatus } from '@/api/api-functions';
+import {
+  ModelFeature,
+  ModelStatusResponse,
+  SEMANTIC_BUNDLE_KEYS,
+} from '@/types/models';
 
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { emit } from '@tauri-apps/api/event';
@@ -14,6 +19,25 @@ const TABS: TabConfig[] = [
   { id: 'Installed', label: 'Installed', icon: Download },
   { id: 'Available', label: 'Available', icon: Cloud },
 ];
+
+// The semantic bundle has no detection models, so it needs its own check.
+const isTierInstalled = (
+  tier: string,
+  models: ModelStatusResponse['data'],
+): boolean => {
+  if (tier === 'semantic') {
+    return SEMANTIC_BUNDLE_KEYS.every((key) => models[key]?.installed);
+  }
+  const modelsArr = Object.values(models);
+  const isFeatureInstalled = (feature: ModelFeature) =>
+    modelsArr.some(
+      (m) => m.tier === tier && m.feature === feature && m.installed,
+    );
+  return (
+    isFeatureInstalled('object_detection') &&
+    isFeatureInstalled('face_detection')
+  );
+};
 
 export const ModelManager: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('Installed');
@@ -43,15 +67,7 @@ export const ModelManager: React.FC = () => {
       let changed = false;
 
       for (const [tier] of downloadingTiers) {
-        const modelsArr = Object.values(statusData.data);
-        const objModel = modelsArr.find(
-          (m) => m.tier === tier && m.feature === 'object_detection',
-        );
-        const faceModel = modelsArr.find(
-          (m) => m.tier === tier && m.feature === 'face_detection',
-        );
-
-        if (objModel?.installed && faceModel?.installed) {
+        if (isTierInstalled(tier, statusData.data)) {
           newInstalledJustNow.add(tier);
           newDownloading.delete(tier);
           changed = true;

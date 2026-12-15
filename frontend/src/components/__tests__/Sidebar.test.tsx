@@ -50,6 +50,49 @@ describe('Sidebar', () => {
     });
   });
 
+  describe('Active Item Tests', () => {
+    const activeCases = [
+      { path: '/', activeItem: 'Home' },
+      { path: `/${ROUTES.ALBUMS}`, activeItem: 'Albums' },
+      { path: '/albums/album-1', activeItem: 'Albums' },
+      { path: `/${ROUTES.AI}`, activeItem: 'AI Tagging' },
+      { path: '/person/cluster-1', activeItem: 'AI Tagging' },
+    ];
+
+    test.each(activeCases)(
+      'highlights only $activeItem on $path',
+      ({ path, activeItem }) => {
+        render(
+          <SidebarProvider>
+            <AppSidebar />
+          </SidebarProvider>,
+          { initialRoutes: [path] },
+        );
+
+        const activeLinks = screen
+          .getAllByRole('link')
+          .filter((link) => link.getAttribute('data-active') === 'true');
+
+        expect(activeLinks).toHaveLength(1);
+        expect(activeLinks[0]).toHaveTextContent(activeItem);
+      },
+    );
+
+    test('does not highlight an item whose path is only a string prefix', () => {
+      render(
+        <SidebarProvider>
+          <AppSidebar />
+        </SidebarProvider>,
+        { initialRoutes: ['/albums-archive'] },
+      );
+
+      expect(screen.getByRole('link', { name: 'Albums' })).toHaveAttribute(
+        'data-active',
+        'false',
+      );
+    });
+  });
+
   describe('Navigation Interaction Tests', () => {
     const navigationCases = [
       {

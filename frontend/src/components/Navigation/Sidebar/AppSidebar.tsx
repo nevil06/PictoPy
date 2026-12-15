@@ -17,7 +17,7 @@ import {
   BookImage,
   ClockFading,
 } from 'lucide-react';
-import { useLocation, Link } from 'react-router';
+import { matchPath, useLocation, Link } from 'react-router';
 import { ROUTES } from '@/constants/routes';
 import { getVersion } from '@tauri-apps/api/app';
 import { useEffect, useState } from 'react';
@@ -42,7 +42,16 @@ export function AppSidebar() {
       return currentPath === ROUTES.HOME || currentPath === '';
     }
 
-    return currentPath === menuPath;
+    // Person pages have no menu item of their own; they belong to AI Tagging
+    if (
+      menuPath === ROUTES.AI &&
+      matchPath(`/${ROUTES.PERSON}`, location.pathname)
+    ) {
+      return true;
+    }
+
+    // Keep the item active on its nested pages too, e.g. /albums/:albumId
+    return currentPath === menuPath || currentPath.startsWith(`${menuPath}/`);
   };
 
   const menuItems = [
